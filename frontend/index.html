@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Indian News Sentiment</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+    body {
+        background: #f7f7fa;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+    }
+    .main-container {
+        max-width: 700px;
+        margin: 40px auto;
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+        padding: 32px 28px 24px 28px;
+    }
+    .main-container h1 {
+        text-align: center;
+        font-size: 2.2rem;
+        margin-bottom: 24px;
+        color: #222;
+    }
+    .input-section {
+        margin-bottom: 32px;
+    }
+    .input-section label {
+        font-weight: 500;
+        display: block;
+        margin-bottom: 8px;
+        color: #444;
+    }
+    #text {
+        width: 100%;
+        min-height: 60px;
+        font-size: 1rem;
+        padding: 10px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        margin-bottom: 12px;
+        box-sizing: border-box;
+    }
+    #btn-analyze {
+        background: #0078d4;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 8px 18px;
+        font-size: 1rem;
+        cursor: pointer;
+        margin-bottom: 10px;
+        transition: background 0.2s;
+    }
+    #btn-analyze:hover {
+        background: #005fa3;
+    }
+    .result {
+        margin-top: 10px;
+        font-size: 1.08rem;
+        color: #333;
+        font-weight: 500;
+    }
+    .fetch-section {
+        margin-bottom: 24px;
+        text-align: center;
+    }
+    #fetch-news-btn {
+        background: #e67e22;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 8px 18px;
+        font-size: 1rem;
+        cursor: pointer;
+        margin-bottom: 18px;
+        transition: background 0.2s;
+    }
+    #fetch-news-btn:hover {
+        background: #c76a13;
+    }
+    #news-results {
+        margin-top: 10px;
+        background: #f9f9fc;
+        border-radius: 8px;
+        padding: 18px;
+        font-size: 1rem;
+        color: #222;
+        box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+    }
+    #news-results h3 {
+        margin-top: 0;
+        font-size: 1.15rem;
+        color: #0078d4;
+    }
+    #news-results p {
+        margin: 8px 0;
+        padding: 0;
+        border-bottom: 1px solid #eee;
+        font-size: 1rem;
+    }
+    .news-link {
+        color: #0078d4;
+        text-decoration: none;
+        font-weight: 500;
+    }
+    .news-link:hover {
+        text-decoration: underline;
+    }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <h1>Indian News Sentiment</h1>
+        <div class="input-section">
+            <label for="text">Analyze a single headline or snippet:</label>
+            <textarea id="text" placeholder="Paste a headline or article snippet..."></textarea>
+            <button id="btn-analyze">Analyze</button>
+            <div class="result" id="result"></div>
+        </div>
+        <div class="fetch-section">
+            <button id="fetch-news-btn">Fetch Latest News & Sentiment</button>
+            <div id="news-results"></div>
+        </div>
+    </div>
+    <script>
+    document.getElementById("btn-analyze").addEventListener("click", async () => {
+        const text = document.getElementById("text").value.trim();
+        const resultDiv = document.getElementById("result");
+        if (!text) {
+            resultDiv.textContent = "Please enter a headline or snippet.";
+            return;
+        }
+        resultDiv.textContent = "Analyzing...";
+        try {
+            const resp = await fetch("http://127.0.0.1:8000/predict", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text })
+            });
+            const sentiment = await resp.json();
+            resultDiv.textContent = `Sentiment: ${sentiment.label} (Confidence: ${sentiment.probability.toFixed(2)})`;
+        } catch (e) {
+            resultDiv.textContent = "Error connecting to backend.";
+        }
+    });
+
+    document.getElementById("fetch-news-btn").addEventListener("click", async () => {
+        const feeds = [
+            "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
+            "https://economictimes.indiatimes.com/rssfeedstopstories.cms"
+        ];
+        let headlines = [];
+        for (const feed of feeds) {
+            const res = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(feed));
+            const data = await res.json();
+            // Store both title and link
+            headlines = headlines.concat(data.items.map(item => ({ title: item.title, link: item.link })));
+        }
+        const resultsDiv = document.getElementById("news-results");
+        resultsDiv.innerHTML = "<h3>News Headlines & Sentiment</h3>";
+        for (const item of headlines) {
+            const resp = await fetch("http://127.0.0.1:8000/predict", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: item.title })
+            });
+            const sentiment = await resp.json();
+            const p = document.createElement("p");
+            const a = document.createElement("a");
+            a.href = item.link;
+            a.textContent = item.title;
+            a.target = "_blank";
+            a.className = "news-link";
+            p.appendChild(a);
+            p.innerHTML += ` &rarr; <strong>${sentiment.label}</strong>`;
+            resultsDiv.appendChild(p);
+        }
+    });
+    </script>
+</body>
+</html>
