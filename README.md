@@ -89,5 +89,3 @@ indian-news-sentiment/
 MIT
 
 ---
-
-Feel free to modify this README for your specific needs!
